@@ -1,0 +1,6 @@
+{
+  "name": "AVA Fleet Docs",
+  "description": "Offline-first fleet document manager with on-device OCR scanning, expiry alerts, duty tracking, suppliers, and Google Sheets & Drive auto-sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

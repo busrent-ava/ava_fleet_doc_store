@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <title>AVA Fleet Document Manager</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #1e3a8a;
+      --primary-hover: #1d4ed8;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --ok: #16a34a;
+      --ok-bg: #f0fdf4;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15,23,42,0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+    header { background: #0f172a; color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand small { color: #94a3b8; display: block; font-size: 0.75rem; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill { font-size: 0.78rem; padding: 5px 10px; border-radius: 999px; font-weight: 600; background: #1e293b; color: #e2e8f0; }
+    .pill.online { background: rgba(22,163,74,0.2); color: #86efac; }
+    .pill.offline { background: rgba(220,38,38,0.25); color: #fca5a5; }
+    button, .btn { cursor: pointer; border: 1px solid transparent; border-radius: 8px; padding: 8px 13px; font-size: 0.85rem; font-weight: 600; transition: 0.15s; background: var(--primary); color: #fff; }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #fff; color: var(--text); border-color: var(--border); }
+    button.secondary:hover { background: #f8fafc; }
+    button.danger { background: var(--danger); }
+    button.sm { padding: 5px 9px; font-size: 0.76rem; }
+    .alert-banner { background: var(--danger-bg); color: #991b1b; border-bottom: 1px solid #fecaca; padding: 10px 20px; font-size: 0.88rem; display: none; align-items: center; justify-content: space-between; gap: 10px; }
+    .alert-banner.show { display: flex; }
+    nav.tabs { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 20px; display: flex; gap: 4px; overflow-x: auto; }
+    nav.tabs button { background: transparent; color: var(--muted); border: none; border-bottom: 3px solid transparent; border-radius: 0; padding: 12px 14px; white-space: nowrap; }
+    nav.tabs button.active { color: var(--primary); border-bottom-color: var(--primary); }
+    main { max-width: 1280px; margin: 20px auto; padding: 0 16px 40px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 1.7rem; font-weight: 800; margin-top: 4px; }
+    .kpi-val.danger { color: var(--danger); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.ok { color: var(--ok); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .toolbar-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input, select, textarea { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.88rem; width: 100%; background: #fff; color: var(--text); }
+    .toolbar input, .toolbar select { width: auto; min-width: 150px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: #334155; margin-bottom: 4px; }
+    .dropzone { border: 2px dashed #94a3b8; border-radius: var(--radius); padding: 24px; text-align: center; background: #f8fafc; cursor: pointer; margin-bottom: 14px; transition: 0.15s; }
+    .dropzone:hover { border-color: var(--primary); background: #eff6ff; }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; white-space: nowrap; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+    .badge.expired { background: var(--danger-bg); color: var(--danger); }
+    .badge.soon { background: var(--warn-bg); color: var(--warn); }
+    .badge.valid { background: var(--ok-bg); color: var(--ok); }
+    .badge.info { background: #eff6ff; color: var(--primary); }
+    .wa-link { color: #16a34a; font-weight: 600; text-decoration: none; }
+    .wa-link:hover { text-decoration: underline; }
+    .muted { color: var(--muted); font-size: 0.78rem; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 1000; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #fff; border-radius: 12px; max-width: 680px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 0.85rem; opacity: 0; pointer-events: none; transition: 0.25s; z-index: 2000; }
+    .toast.show { opacity: 1; }
+    progress { width: 100%; height: 8px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div>
+        <h1>AVA Fleet Document Manager</h1>
+        <small>Offline-first OCR &bull; Duty Tracking &bull; Google Sheets &amp; Drive Auto-Sync</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="network-pill" class="pill online">Online</span>
+      <span id="sync-status-badge" class="pill">Local Mode</span>
+      <button class="secondary sm" onclick="openSettings()">Cloud Settings</button>
+    </div>
+  </header>
+
+  <div id="alert-banner" class="alert-banner">
+    <span id="alert-banner-text"></span>
+    <button class="danger sm" onclick="switchTab('dashboard')">View Renewals</button>
+  </div>
+
+  <nav class="tabs" id="nav-tabs">
+    <button class="active" data-tab="dashboard" onclick="switchTab('dashboard')">Dashboard</button>
+    <button data-tab="upload" onclick="switchTab('upload')">Upload &amp; OCR</button>
+    <button data-tab="drivers" onclick="switchTab('drivers')">Drivers</button>
+    <button data-tab="vehicles" onclick="switchTab('vehicles')">Vehicles</button>
+    <button data-tab="permits" onclick="switchTab('permits')">Permits</button>
+    <button data-tab="suppliers" onclick="switchTab('suppliers')">Suppliers</button>
+    <button data-tab="logs" onclick="switchTab('logs')">Sync Log</button>
+  </nav>
+
+  <main>
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <div class="kpis" id="kpi-grid"></div>
+      <div class="card">
+        <div class="toolbar">
+          <h2 style="font-size:1rem;">Upcoming Expirations &amp; Renewal Queue</h2>
+          <button class="secondary sm" onclick="exportAllCSV()">Export All CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Category</th><th>Name</th><th>Doc #</th><th>Expiry Date</th><th>Status</th><th>Action</th></tr>
+            </thead>
+            <tbody id="renewal-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- UPLOAD & OCR -->
+    <section id="tab-upload" class="tab-panel">
+      <div class="card">
+        <h2 style="font-size:1.05rem;margin-bottom:12px;">Upload &amp; Auto-Scan Document (OCR)</h2>
+        <div class="grid-2">
+          <div>
+            <label>Record Type</label>
+            <select id="up-type" onchange="toggleUploadFields()">
+              <option value="drivers">Driver</option>
+              <option value="vehicles">Vehicle (Bus)</option>
+              <option value="permits">Permit</option>
+              <option value="suppliers">Supplier (Person / Company)</option>
+            </select>
+          </div>
+          <div id="up-supplier-type-wrap" style="display:none;">
+            <label>Supplier Type</label>
+            <select id="up-supplier-type" onchange="toggleUploadFields()">
+              <option value="Person">Person (Emirates ID &amp; Bank Photo)</option>
+              <option value="Company">Company (Trade License &amp; VAT)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="dropzone" onclick="document.getElementById('up-file').click()">
+          <strong>Click to upload or drop document image</strong>
+          <div class="muted" style="margin-top:4px;">Supports JPG, PNG (best for OCR) and PDF. Auto-extracts Emirates ID, TRN, IBAN &amp; dates.</div>
+          <input type="file" id="up-file" accept="image/*,.pdf" style="display:none;" onchange="handleFileSelect(this)" />
+          <div id="ocr-status" class="muted" style="margin-top:8px;"></div>
+          <progress id="ocr-progress" value="0" max="100" style="display:none;"></progress>
+        </div>
+
+        <div class="grid-2">
+          <div><label>Name / Title *</label><input id="up-name" placeholder="e.g. BB/85990 or driver name" /></div>
+          <div><label id="up-doc-label">Document / ID Number</label><input id="up-doc" placeholder="784-1988-1234567-1" /></div>
+          <div id="up-phone-wrap"><label>Phone Number</label><input id="up-phone" type="tel" placeholder="+971 50 123 4567" /></div>
+          <div id="up-wa-wrap"><label>WhatsApp Number</label><input id="up-wa" type="tel" placeholder="+971 50 123 4567" /></div>
+          <div id="up-owner-wrap" style="display:none;"><label>Vehicle Owner (Supplier)</label><select id="up-owner"></select></div>
+          <div id="up-trn-wrap" style="display:none;"><label>TRN Number (15 digits)</label><input id="up-trn" placeholder="100XXXXXXXXX003" /></div>
+          <div id="up-account-wrap" style="display:none;"><label>Account Details / IBAN</label><input id="up-account" placeholder="RAKBANK - AE..." /></div>
+          <div id="up-location-wrap" style="display:none;"><label>Location</label><input id="up-location" placeholder="Sharjah / Dubai" /></div>
+          <div><label>Issue Date</label><input id="up-issue" type="date" /></div>
+          <div><label>Expiry Date *</label><input id="up-expiry" type="date" /></div>
+          <div id="up-vat-expiry-wrap" style="display:none;"><label>VAT Certificate Expiry</label><input id="up-vat-expiry" type="date" /></div>
+        </div>
+        <button onclick="saveUploadedRecord()">Save Record &amp; Queue Sync</button>
+      </div>
+    </section>
+
+    <!-- DRIVERS -->
+    <section id="tab-drivers" class="tab-panel">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <input id="search-drivers" placeholder="Search name, ID, phone..." oninput="renderDrivers()" />
+          <select id="filter-drivers" onchange="renderDrivers()">
+            <option value="all">All Status</option>
+            <option value="expired">Expired</option>
+            <option value="critical">Expiring ≤30d</option>
+            <option value="warning">Expiring ≤90d</option>
+            <option value="valid">Valid</option>
+          </select>
+        </div>
+        <button class="secondary sm" onclick="exportTabCSV('drivers')">Export CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Doc #</th><th>Phone</th><th>WhatsApp</th><th>Expiry</th><th>Duty Status</th><th>Actions</th></tr></thead>
+          <tbody id="tbody-drivers"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VEHICLES -->
+    <section id="tab-vehicles" class="tab-panel">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <input id="search-vehicles" placeholder="Search bus, plate, owner..." oninput="renderVehicles()" />
+          <select id="filter-vehicles" onchange="renderVehicles()">
+            <option value="all">All Status</option>
+            <option value="expired">Expired</option>
+            <option value="critical">Expiring ≤30d</option>
+            <option value="warning">Expiring ≤90d</option>
+            <option value="valid">Valid</option>
+          </select>
+        </div>
+        <button class="secondary sm" onclick="exportTabCSV('vehicles')">Export CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Vehicle / Plate</th><th>Doc #</th><th>Owner</th><th>Expiry</th><th>Duty Status</th><th>Actions</th></tr></thead>
+          <tbody id="tbody-vehicles"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PERMITS -->
+    <section id="tab-permits" class="tab-panel">
+      <div class="toolbar">
+        <input id="search-permits" placeholder="Search permit..." oninput="renderPermits()" />
+        <button class="secondary sm" onclick="exportTabCSV('permits')">Export CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Permit Name</th><th>Doc #</th><th>Issue Date</th><th>Expiry</th><th>Actions</th></tr></thead>
+          <tbody id="tbody-permits"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SUPPLIERS -->
+    <section id="tab-suppliers" class="tab-panel">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <input id="search-suppliers" placeholder="Search supplier, TRN, phone..." oninput="renderSuppliers()" />
+          <select id="filter-suppliers" onchange="renderSuppliers()">
+            <option value="all">All Types</option>
+            <option value="Person">Person</option>
+            <option value="Company">Company</option>
+          </select>
+        </div>
+        <button class="secondary sm" onclick="exportTabCSV('suppliers')">Export CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>Name</th><th>Doc # / TRN</th><th>Phone</th><th>Account Details</th><th>Location</th><th>Expiry</th><th>Buses</th><th>Actions</th></tr></thead>
+          <tbody id="tbody-suppliers"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SYNC LOG -->
+    <section id="tab-logs" class="tab-panel">
+      <div class="card">
+        <div class="toolbar">
+          <h2 style="font-size:1rem;">Sync &amp; Activity Log</h2>
+          <div class="toolbar-group">
+            <button class="secondary sm" onclick="processSyncQueue()">Retry Sync Now</button>
+            <button class="secondary sm" onclick="downloadBackupJSON()">Backup JSON</button>
+            <button class="secondary sm" onclick="document.getElementById('restore-file').click()">Restore JSON</button>
+            <input type="file" id="restore-file" accept=".json" style="display:none;" onchange="restoreBackupJSON(this)" />
+          </div>
+        </div>
+        <div id="sync-log-list" style="font-family:monospace;font-size:0.8rem;max-height:360px;overflow-y:auto;"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CLOUD SETTINGS MODAL -->
+  <div id="settings-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Google Sheets &amp; Drive Auto-Sync Settings</h2>
+        <button class="secondary sm" onclick="closeSettings()">Close</button>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Google Apps Script Web App URL</label>
+        <input id="cfg-url" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Optional Sync Secret / Passcode</label>
+        <input id="cfg-secret" type="password" placeholder="Required — same passcode as in Code.gs" autocomplete="off" />
+      </div>
+      <div class="muted" id="cfg-last-sync" style="margin-bottom:14px;">Never synced</div>
+      <div class="toolbar-group">
+        <button onclick="saveSettings()">Save &amp; Sync Now</button>
+        <button class="secondary" onclick="pullFromGoogleSheets(true)">Pull Latest from Sheet</button>
+        <button class="secondary" onclick="closeSettings()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STATE_KEY = 'ava_fleet_state_v3';
+    const QUEUE_KEY = 'ava_fleet_sync_queue_v3';
+    const CFG_KEY = 'ava_fleet_cloud_cfg_v3';
+    const LOG_KEY = 'ava_fleet_sync_log_v3';
+
+    let selectedFileData = null;
+    let isSyncing = false;
+    let editing = null;
+    let ocrWorker = null;
+    let fileJob = 0;
+
+    const DEFAULT_STATE = { drivers: [], vehicles: [], permits: [], suppliers: [] };
+    const FIELDS = {
+      name: 'name', doc: 'docNumber', phone: 'phone', wa: 'whatsapp',
+      trn: 'trn', account: 'accountDetails', location: 'location',
+      issue: 'issueDate', expiry: 'expiryDate', 'vat-expiry': 'vatExpiryDate'
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STATE_KEY));
+        return saved ? { ...DEFAULT_STATE, ...saved } : structuredClone(DEFAULT_STATE);
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+    function saveState() { localStorage.setItem(STATE_KEY, JSON.stringify(state)); }
+    function getCfg() { try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch { return {}; } }
+    function getQueue() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; } }
+    function saveQueue(q) { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); updateSyncBadge(); }
+
+    function addLog(msg) {
+      const logs = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+      logs.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);
+      localStorage.setItem(LOG_KEY, JSON.stringify(logs.slice(0, 80)));
+      renderLogs();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    function esc(s = '') {
+      return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    /** Status keys: expired | critical (<=30) | warning (<=90) | valid */
+    function getStatus(dateStr) {
+      if (!dateStr) return { key: 'valid', label: 'No Expiry', days: 9999 };
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr + 'T00:00:00');
+      const diff = Math.ceil((target - today) / 86400000);
+      if (diff < 0) return { key: 'expired', label: `Expired (${Math.abs(diff)}d ago)`, days: diff };
+      if (diff <= 30) return { key: 'critical', label: `Due in ${diff}d`, days: diff };
+      if (diff <= 90) return { key: 'warning', label: `${diff}d left`, days: diff };
+      return { key: 'valid', label: `Valid (${diff}d)`, days: diff };
+    }
+
+    function statusBadgeClass(key) {
+      if (key === 'expired') return 'expired';
+      if (key === 'critical' || key === 'warning') return 'soon';
+      return 'valid';
+    }
+
+    function switchTab(id) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('nav.tabs button').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      const btn = document.querySelector(`nav.tabs button[data-tab="${id}"]`);
+      if (btn) btn.classList.add('active');
+      if (id === 'upload') populateOwnerDropdown();
+    }
+
+    function toggleUploadFields() {
+      const type = document.getElementById('up-type').value;
+      const supType = document.getElementById('up-supplier-type').value;
+      document.getElementById('up-supplier-type-wrap').style.display = type === 'suppliers' ? 'block' : 'none';
+      document.getElementById('up-phone-wrap').style.display = (type === 'drivers' || type === 'suppliers') ? 'block' : 'none';
+      document.getElementById('up-wa-wrap').style.display = type === 'drivers' ? 'block' : 'none';
+      document.getElementById('up-owner-wrap').style.display = type === 'vehicles' ? 'block' : 'none';
+      document.getElementById('up-trn-wrap').style.display = (type === 'suppliers' && supType === 'Company') ? 'block' : 'none';
+      document.getElementById('up-vat-expiry-wrap').style.display = (type === 'suppliers' && supType === 'Company') ? 'block' : 'none';
+      document.getElementById('up-account-wrap').style.display = type === 'suppliers' ? 'block' : 'none';
+      document.getElementById('up-location-wrap').style.display = type === 'suppliers' ? 'block' : 'none';
+      document.getElementById('up-doc-label').textContent =
+        type === 'vehicles' ? 'Traffic Plate No.'
+        : type === 'suppliers' ? (supType === 'Company' ? 'Trade License Number' : 'Emirates ID Number')
+        : 'Document / ID Number';
+      if (type === 'vehicles') populateOwnerDropdown();
+      const nameLab = document.querySelector('label[for="up-name"]') || document.querySelector('#up-name')?.previousElementSibling;
+      // Name field: plate for vehicles, title otherwise
+      const labels = document.querySelectorAll('#tab-upload label');
+      labels.forEach(l => {
+        if (l.htmlFor === 'up-name' || (l.textContent || '').includes('Name / Title')) {
+          l.innerHTML = type === 'vehicles' ? 'Traffic Plate No. *' : 'Name / Title *';
+        }
+      });
+    }
+
+    function populateOwnerDropdown() {
+      const sel = document.getElementById('up-owner');
+      sel.innerHTML = `<option value="">Own Fleet</option>` +
+        state.suppliers.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.type)})</option>`).join('');
+    }
+
+    const PDFW = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+    function idb(mode, fn) {
+      return new Promise((ok, no) => {
+        const o = indexedDB.open('ava_files_v3', 1);
+        o.onupgradeneeded = () => o.result.createObjectStore('f');
+        o.onerror = () => no(o.error);
+        o.onsuccess = () => {
+          const t = o.result.transaction('f', mode);
+          const r = fn(t.objectStore('f'));
+          t.oncomplete = () => { o.result.close(); ok(r ? r.result : undefined); };
+          t.onerror = t.onabort = () => no(t.error);
+        };
+      });
+    }
+
+    function getOcr() {
+      if (!window.Tesseract) {
+        return Promise.reject(new Error('Tesseract library not loaded (check internet / adblock)'));
+      }
+      if (!ocrWorker) {
+        // Explicit CDN paths so workers + eng.traineddata always resolve
+        ocrWorker = Tesseract.createWorker('eng', 1, {
+          workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+          corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js',
+          langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0',
+          logger: (m) => {
+            if (!m) return;
+            const status = document.getElementById('ocr-status');
+            const bar = document.getElementById('ocr-progress');
+            if (status && m.status) {
+              const pct = (typeof m.progress === 'number') ? ' ' + Math.round(m.progress * 100) + '%' : '';
+              if (m.status === 'loading tesseract core') status.textContent = 'Loading OCR engine…';
+              else if (m.status === 'initializing tesseract') status.textContent = 'Initializing OCR…';
+              else if (m.status === 'loading language traineddata') status.textContent = 'Downloading language data (first time only)…';
+              else if (m.status === 'initializing api') status.textContent = 'Starting scanner…';
+              else if (m.status === 'recognizing text') status.textContent = 'Scanning text…' + pct;
+            }
+            if (bar && typeof m.progress === 'number') {
+              bar.style.display = 'block';
+              bar.value = Math.round(m.progress * 100);
+            }
+          }
+        }).catch(e => { ocrWorker = null; throw e; });
+      }
+      return ocrWorker;
+    }
+
+    async function toCanvas(file) {
+      const c = document.createElement('canvas');
+      const isPdf = (file.type === 'application/pdf') || /\.pdf$/i.test(file.name || '');
+      if (isPdf) {
+        const pdfjs = window.pdfjsLib || window['pdfjs-dist/build/pdf'];
+        if (!pdfjs) throw new Error('PDF library not loaded. Reload the page while online.');
+        pdfjs.GlobalWorkerOptions.workerSrc = PDFW;
+        const data = await file.arrayBuffer();
+        const doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
+        const page = await doc.getPage(1);
+        const vp = page.getViewport({ scale: 2.2 });
+        c.width = vp.width;
+        c.height = vp.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      } else {
+        let img;
+        try {
+          img = await createImageBitmap(file);
+        } catch (e) {
+          // Fallback via HTMLImageElement for formats createImageBitmap rejects
+          img = await new Promise((ok, no) => {
+            const url = URL.createObjectURL(file);
+            const im = new Image();
+            im.onload = () => { URL.revokeObjectURL(url); ok(im); };
+            im.onerror = () => { URL.revokeObjectURL(url); no(new Error('Unsupported image format')); };
+            im.src = url;
+          });
+        }
+        const w = img.width || img.naturalWidth;
+        const h = img.height || img.naturalHeight;
+        const k = Math.min(2200 / Math.max(w, h), 2);
+        c.width = Math.max(1, Math.round(w * k));
+        c.height = Math.max(1, Math.round(h * k));
+        const x = c.getContext('2d');
+        x.filter = 'grayscale(1) contrast(1.25)';
+        x.drawImage(img, 0, 0, c.width, c.height);
+        if (img.close) try { img.close(); } catch (_) {}
+      }
+      return c;
+    }
+
+    
+    function findDates(text) {
+      const D = '(\\d{1,2}[\\/.-]\\d{1,2}[\\/.-]\\d{4}|\\d{4}[\\/.-]\\d{1,2}[\\/.-]\\d{1,2})';
+      const iso = (s) => {
+        if (!s) return '';
+        let p = s.split(/[\/.-]/);
+        if (p[0].length !== 4) p = [p[2], p[1], p[0]];
+        const v = `${p[0]}-${String(p[1]).padStart(2, '0')}-${String(p[2]).padStart(2, '0')}`;
+        return isNaN(new Date(v).getTime()) ? '' : v;
+      };
+      const near = (w) => iso((text.match(new RegExp('(?:' + w + ')[^\\d]{0,40}' + D, 'i')) || [])[1]);
+      const all = (text.match(new RegExp(D, 'g')) || []).map(iso).filter(Boolean).sort();
+      const last = all[all.length - 1] || '';
+      const today = new Date().toISOString().slice(0, 10);
+      return {
+        issue: near('reg(?:istration)?\\s*date|issu') || '',
+        expiry: near('exp(?:iry)?\\.?\\s*date|expires|expiration|valid (?:until|to)') || (last > today ? last : '')
+      };
+    }
+
+    /** UAE RTA Vehicle License — plate, owner, expiry (mulkiya) */
+    function parseVehicleLicense(text) {
+      const clean = text.replace(/[|]/g, ' ').replace(/[ \t]+/g, ' ');
+      const lines = text.split(/\n+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+
+      // U/77468, BB/85990, V/16788, EE/77604, J/14377, T/56436, M/30419
+      let plate = '';
+      const labeled = clean.match(/Traffic\s*Plate\s*No\.?\s*[:.]?\s*([A-Z]{1,3}\s*[\/\-]?\s*\d{4,6})/i);
+      if (labeled) plate = labeled[1];
+      if (!plate) {
+        const loose = clean.match(/\b([A-Z]{1,3})\s*[\/]\s*(\d{4,6})\b/);
+        if (loose) plate = loose[1] + '/' + loose[2];
+      }
+      // Split layout: number in Traffic Plate cell, letters (code) nearby e.g. 77604 ... EE
+      if (!plate) {
+        const nearPlate = clean.match(/Traffic\s*Plate\s*No\.?\s*[:.]?\s*(\d{4,6})/i);
+        const code = clean.match(/\b([A-Z]{1,3})\b(?=\s*(?:\d{4,5}|Place|رقم|جهة))/);
+        // Prefer 1-2 letter codes common on Dubai plates when digits found under plate label
+        if (nearPlate) {
+          const digits = nearPlate[1];
+          // Look for short letter code on same region
+          const codes = [...clean.matchAll(/\b([A-Z]{1,3})\b/g)].map(m => m[1]).filter(c =>
+            c.length <= 3 && !/^(NO|TC|UAE|RTA|EXP|INS|THE|BY|LLC)$/i.test(c)
+          );
+          // Codes that appear near plate context
+          const plateRegion = clean.slice(Math.max(0, clean.search(/Traffic\s*Plate/i) - 5), clean.search(/Traffic\s*Plate/i) + 80);
+          const localCode = (plateRegion.match(/\b([A-Z]{1,3})\b/) || [])[1];
+          if (localCode && !/^(NO|TC)$/i.test(localCode)) plate = localCode + '/' + digits;
+          else if (codes.length) {
+            // EE, BB, etc. often appear alone near the number
+            const prefer = codes.find(c => c.length === 2) || codes[0];
+            if (prefer && prefer !== 'NO') plate = prefer + '/' + digits;
+          }
+        }
+      }
+      if (plate) plate = plate.replace(/\s+/g, '').replace(/-/g, '/').toUpperCase();
+
+      let owner = '';
+      const ownerM = clean.match(/Owner\s*[:.]?\s*([A-Z0-9][A-Z0-9 .,&'\-]{5,90}?)(?=\s*(?:Nationality|Exp\.?\s*Date|Ins\.?\s*Exp|Policy|Mortgage|$))/i);
+      if (ownerM) owner = ownerM[1].trim();
+      else {
+        for (let i = 0; i < lines.length; i++) {
+          if (/Owner/i.test(lines[i])) {
+            let rest = lines[i].replace(/^.*?Owner\s*[:.]?\s*/i, '').trim();
+            if (rest.length < 5 && lines[i + 1]) rest = lines[i + 1];
+            rest = rest.replace(/[\u0600-\u06FF]+/g, '').replace(/\b(Nationality|Exp|Ins|Policy)\b.*/i, '').trim();
+            if (rest.length >= 5) { owner = rest; break; }
+          }
+        }
+      }
+      owner = owner.replace(/\s{2,}/g, ' ').replace(/\bL\s*L\s*C\b/gi, 'LLC').trim();
+
+      const D = '(\\d{1,2}[\\/.-]\\d{1,2}[\\/.-]\\d{4}|\\d{4}[\\/.-]\\d{1,2}[\\/.-]\\d{1,2})';
+      const iso = (s) => {
+        if (!s) return '';
+        let p = s.split(/[\/.-]/);
+        if (p[0].length !== 4) p = [p[2], p[1], p[0]];
+        const v = `${p[0]}-${String(p[1]).padStart(2, '0')}-${String(p[2]).padStart(2, '0')}`;
+        return isNaN(new Date(v).getTime()) ? '' : v;
+      };
+      let expiry = '', issue = '';
+      const expMatch = clean.match(new RegExp('Exp\\.?\\s*Date\\s*[:.]?\\s*' + D, 'i'));
+      const regMatch = clean.match(new RegExp('Reg\\.?\\s*Date\\s*[:.]?\\s*' + D, 'i'));
+      if (expMatch) expiry = iso(expMatch[1]);
+      if (regMatch) issue = iso(regMatch[1]);
+      if (!expiry) {
+        const d = findDates(text);
+        expiry = d.expiry;
+        if (!issue) issue = d.issue;
+      }
+      const tc = (clean.match(/T\.?\s*C\.?\s*No\.?\s*[:.]?\s*(\d{6,12})/i) || [])[1] || '';
+      return { plate, owner, expiry, issue, tc };
+    }
+
+    function applyOcrToForm(text) {
+      const type = document.getElementById('up-type').value;
+      const set = (id, v) => { if (v) document.getElementById(id).value = v; };
+      const d = findDates(text);
+
+      if (type === 'vehicles') {
+        const v = parseVehicleLicense(text);
+        if (v.plate) { set('up-name', v.plate); set('up-doc', v.plate); }
+        else if (v.tc) set('up-doc', v.tc);
+        if (v.expiry) set('up-expiry', v.expiry);
+        if (v.issue) set('up-issue', v.issue);
+        if (v.owner) {
+          const sel = document.getElementById('up-owner');
+          const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+          const target = norm(v.owner);
+          for (const o of sel.options) {
+            if (!o.value) continue;
+            const n = norm(o.text);
+            if (n && (target.includes(n.slice(0, 10)) || n.includes(target.slice(0, 10)))) {
+              sel.value = o.value;
+              break;
+            }
+          }
+        }
+        return v;
+      }
+
+      set('up-doc', (text.match(/784[- ]?\d{4}[- ]?\d{7}[- ]?\d/) || [])[0]);
+      set('up-trn', (text.match(/\b100\d{12}\b/) || [])[0]);
+      set('up-account', (text.match(/AE\d{2}(?: ?\d){19}/i) || [])[0]);
+      set('up-issue', d.issue);
+      set('up-expiry', d.expiry);
+      if (!document.getElementById('up-name').value) {
+        const lines = text.split(/\n+/).map(s => s.trim()).filter(s => s.length > 4 && s.length < 60);
+        const nameLine = lines.find(s => /^[A-Za-z][A-Za-z .'\-]{3,}$/.test(s));
+        if (nameLine) set('up-name', nameLine);
+      }
+      return d;
+    }
+
+
+    async function handleFileSelect(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const job = ++fileJob;
+      const status = document.getElementById('ocr-status');
+      const bar = document.getElementById('ocr-progress');
+      const set = (id, v) => { if (v) document.getElementById(id).value = v; };
+
+      selectedFileData = null;
+      try {
+        const data = await new Promise((ok, no) => {
+          const r = new FileReader();
+          r.onload = () => ok(String(r.result).split(',')[1] || '');
+          r.onerror = no;
+          r.readAsDataURL(file);
+        });
+        if (job !== fileJob) return;
+        selectedFileData = {
+          name: file.name,
+          mimeType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+          base64: data
+        };
+      } catch (e) {
+        status.textContent = 'Could not read file.';
+        return;
+      }
+
+      bar.style.display = 'block';
+      bar.removeAttribute('value');
+      status.textContent = 'Preparing scan… (first time may take 10–20s to download OCR engine)';
+      try {
+        if (!window.Tesseract) throw new Error('OCR library failed to load. Disable adblock for this site and reload.');
+        const canvas = await toCanvas(file);
+        if (job !== fileJob) return;
+        status.textContent = 'Scanning text…';
+        const worker = await getOcr();
+        const result = await worker.recognize(canvas);
+        if (job !== fileJob) return;
+        const text = (result && result.data && result.data.text) ? result.data.text : '';
+        const parsed = applyOcrToForm(text);
+        const type = document.getElementById('up-type').value;
+        if (type === 'vehicles' && parsed && parsed.plate) {
+          status.textContent = 'Vehicle scan: Plate ' + parsed.plate
+            + (parsed.expiry ? ' · Exp ' + parsed.expiry : '')
+            + (parsed.owner ? ' · ' + parsed.owner.slice(0, 40) : '')
+            + ' — verify before saving.';
+        } else if (text.trim()) {
+          status.textContent = 'Scan done. Check every field against the document before saving.';
+        } else {
+          status.textContent = 'Scan finished but no text found. Enter details manually — the file will still be saved.';
+        }
+      } catch (err) {
+        console.error('OCR error:', err);
+        if (job === fileJob) {
+          const msg = (err && err.message) ? err.message : 'Unknown error';
+          status.textContent = 'Scan unavailable: ' + msg + ' — Enter details manually; the file will still be saved.';
+        }
+      }
+      bar.style.display = 'none';
+      bar.removeAttribute('value');
+    }
+
+    function resetForm() {
+      editing = null;
+      selectedFileData = null;
+      fileJob++;
+      Object.keys(FIELDS).forEach(k => {
+        const el = document.getElementById('up-' + k);
+        if (el) el.value = '';
+      });
+      document.getElementById('up-file').value = '';
+      document.getElementById('up-owner').value = '';
+      document.getElementById('ocr-status').textContent = '';
+      document.getElementById('ocr-progress').style.display = 'none';
+      document.getElementById('up-type').disabled = false;
+    }
+
+    function editRecord(tab, id) {
+      const r = state[tab].find(x => x.id === id);
+      if (!r) return;
+      resetForm();
+      switchTab('upload');
+      editing = { tab, id };
+      const t = document.getElementById('up-type');
+      t.value = tab;
+      t.disabled = true;
+      if (tab === 'suppliers') document.getElementById('up-supplier-type').value = r.type || 'Person';
+      toggleUploadFields();
+      Object.entries(FIELDS).forEach(([k, f]) => {
+        const el = document.getElementById('up-' + k);
+        if (el) el.value = String(r[f] || '');
+      });
+      document.getElementById('up-owner').value = r.ownerId || '';
+      document.getElementById('ocr-status').textContent = 'Editing ' + r.name + '. Add a file only to replace the document.';
+    }
+
+    function acts(tab, r) {
+      let html = `<button class="sm secondary" onclick="editRecord('${tab}','${esc(r.id)}')">Edit / Renew</button> `;
+      if (r.driveUrl && /^https:/.test(r.driveUrl)) {
+        html += `<a class="wa-link" target="_blank" rel="noopener" href="${esc(r.driveUrl)}">View file</a> `;
+      }
+      return html;
+    }
+
+    function saveUploadedRecord() {
+      const type = document.getElementById('up-type').value;
+      const name = document.getElementById('up-name').value.trim();
+      const expiryDate = document.getElementById('up-expiry').value;
+      if (!name || !expiryDate) return showToast('Name and Expiry Date are required');
+
+      const old = editing && state[type].find(r => r.id === editing.id);
+      const id = old ? old.id : type.slice(0, 3) + '_' + Date.now();
+
+      let record = {
+        id,
+        name,
+        docNumber: document.getElementById('up-doc').value.trim(),
+        issueDate: document.getElementById('up-issue').value,
+        expiryDate,
+        driveUrl: '',
+        updatedAt: new Date().toISOString(),
+        synced: false
+      };
+
+      if (type === 'drivers') {
+        record.phone = document.getElementById('up-phone').value.trim();
+        record.whatsapp = document.getElementById('up-wa').value.trim() || record.phone;
+      } else if (type === 'vehicles') {
+        const oid = document.getElementById('up-owner').value;
+        const sup = state.suppliers.find(s => s.id === oid);
+        record.ownerId = oid;
+        record.ownerName = sup ? sup.name : 'Own Fleet';
+      } else if (type === 'suppliers') {
+        record.type = document.getElementById('up-supplier-type').value;
+        record.trn = document.getElementById('up-trn').value.trim();
+        record.phone = document.getElementById('up-phone').value.trim();
+        record.accountDetails = document.getElementById('up-account').value.trim();
+        record.location = document.getElementById('up-location').value.trim();
+        record.vatExpiryDate = document.getElementById('up-vat-expiry').value;
+      }
+
+      // Preserve duty fields and previous driveUrl when editing
+      record = {
+        dutyStart: '',
+        dutyStop: '',
+        ...(old || {}),
+        ...record,
+        driveUrl: old ? (old.driveUrl || '') : ''
+      };
+
+      if (old) {
+        const idx = state[type].indexOf(old);
+        state[type][idx] = record;
+      } else {
+        state[type].unshift(record);
+      }
+      saveState();
+      queueCloudSync('save', type, record, selectedFileData);
+      resetForm();
+      renderAll();
+      showToast('Saved on this device');
+      switchTab(type);
+    }
+
+    function toggleDuty(tab, id) {
+      const rec = state[tab].find(r => r.id === id);
+      if (!rec) return;
+      const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      if (!rec.dutyStart || rec.dutyStop) {
+        rec.dutyStart = now;
+        rec.dutyStop = '';
+        showToast(`Duty started for ${rec.name}`);
+      } else {
+        rec.dutyStop = now;
+        showToast(`Duty stopped for ${rec.name}`);
+      }
+      rec.updatedAt = new Date().toISOString();
+      rec.synced = false;
+      saveState();
+      queueCloudSync('save', tab, rec);
+      renderAll();
+    }
+
+    function deleteRecord(tab, id) {
+      if (!confirm('Delete this record?')) return;
+      const rec = state[tab].find(r => r.id === id);
+      state[tab] = state[tab].filter(r => r.id !== id);
+      saveState();
+      if (rec) queueCloudSync('delete', tab, rec);
+      renderAll();
+      showToast('Record deleted');
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderDrivers();
+      renderVehicles();
+      renderPermits();
+      renderSuppliers();
+      renderLogs();
+    }
+
+    function renderDashboard() {
+      const all = [
+        ...state.drivers.map(r => ({ ...r, cat: 'Driver' })),
+        ...state.vehicles.map(r => ({ ...r, cat: 'Vehicle' })),
+        ...state.permits.map(r => ({ ...r, cat: 'Permit' })),
+        ...state.suppliers.map(r => ({ ...r, cat: 'Supplier' }))
+      ];
+      let expired = 0, critical = 0, warning = 0;
+      all.forEach(r => {
+        const st = getStatus(r.expiryDate);
+        if (st.key === 'expired') expired++;
+        else if (st.key === 'critical') critical++;
+        else if (st.key === 'warning') warning++;
+      });
+
+      const banner = document.getElementById('alert-banner');
+      if (expired > 0 || critical > 0 || warning > 0) {
+        banner.classList.add('show');
+        document.getElementById('alert-banner-text').textContent =
+          `Attention: ${expired} expired, ${critical} due within 30 days, ${warning} due within 90 days.`;
+      } else {
+        banner.classList.remove('show');
+      }
+
+      document.getElementById('kpi-grid').innerHTML = `
+        <div class="card"><div class="kpi-label">Drivers</div><div class="kpi-val">${state.drivers.length}</div></div>
+        <div class="card"><div class="kpi-label">Vehicles</div><div class="kpi-val">${state.vehicles.length}</div></div>
+        <div class="card"><div class="kpi-label">Permits</div><div class="kpi-val">${state.permits.length}</div></div>
+        <div class="card"><div class="kpi-label">Suppliers</div><div class="kpi-val">${state.suppliers.length}</div></div>
+        <div class="card"><div class="kpi-label">Expired</div><div class="kpi-val danger">${expired}</div></div>
+        <div class="card"><div class="kpi-label">Due ≤30d</div><div class="kpi-val warn">${critical}</div></div>
+        <div class="card"><div class="kpi-label">Due ≤90d</div><div class="kpi-val warn">${warning}</div></div>
+      `;
+
+      const upcoming = all
+        .map(r => ({ ...r, st: getStatus(r.expiryDate) }))
+        .filter(r => r.st.key === 'expired' || r.st.key === 'critical' || r.st.key === 'warning')
+        .sort((a, b) => a.st.days - b.st.days)
+        .slice(0, 40);
+
+      document.getElementById('renewal-tbody').innerHTML = upcoming.length
+        ? upcoming.map(r => {
+            const st = r.st;
+            const waDigits = (r.whatsapp || r.phone || '').replace(/[^\d]/g, '');
+            const waBtn = waDigits
+              ? `<a class="wa-link" target="_blank" rel="noopener" href="https://wa.me/${waDigits}?text=${encodeURIComponent(`Reminder: ${r.name} document (${r.docNumber || ''}) expires on ${r.expiryDate}. Please send renewed copy.`)}">WhatsApp</a>`
+              : '<span class="muted">—</span>';
+            return `<tr>
+              <td>${esc(r.cat)}</td>
+              <td><strong>${esc(r.name)}</strong></td>
+              <td>${esc(r.docNumber)}</td>
+              <td>${esc(r.expiryDate)}</td>
+              <td><span class="badge ${statusBadgeClass(st.key)}">${st.label}</span></td>
+              <td>${waBtn}</td>
+            </tr>`;
+          }).join('')
+        : `<tr><td colspan="6" class="muted">All documents are valid.</td></tr>`;
+    }
+
+    function renderDrivers() {
+      const q = (document.getElementById('search-drivers').value || '').toLowerCase();
+      const f = document.getElementById('filter-drivers').value;
+      const rows = state.drivers.filter(r => {
+        const st = getStatus(r.expiryDate);
+        if (f === 'expired' && st.key !== 'expired') return false;
+        if (f === 'critical' && st.key !== 'critical') return false;
+        if (f === 'warning' && st.key !== 'warning') return false;
+        if (f === 'valid' && st.key !== 'valid') return false;
+        // legacy "soon" from old UI maps to critical+warning
+        if (f === 'soon' && st.key !== 'critical' && st.key !== 'warning') return false;
+        return [r.name, r.docNumber, r.phone, r.whatsapp].join(' ').toLowerCase().includes(q);
+      });
+      document.getElementById('tbody-drivers').innerHTML = rows.map(r => {
+        const st = getStatus(r.expiryDate);
+        const onDuty = r.dutyStart && !r.dutyStop;
+        const waDigits = (r.whatsapp || '').replace(/[^\d]/g, '');
+        return `<tr>
+          <td><strong>${esc(r.name)}</strong></td>
+          <td>${esc(r.docNumber)}</td>
+          <td><a href="tel:${esc(r.phone)}">${esc(r.phone)}</a></td>
+          <td>${waDigits ? `<a class="wa-link" target="_blank" rel="noopener" href="https://wa.me/${waDigits}">${esc(r.whatsapp)}</a>` : '—'}</td>
+          <td>${esc(r.expiryDate)} <span class="badge ${statusBadgeClass(st.key)}">${st.label}</span></td>
+          <td><span class="badge ${onDuty ? 'valid' : 'info'}">${onDuty ? 'On Duty' : 'Off Duty'}</span></td>
+          <td>
+            <button class="sm secondary" onclick="toggleDuty('drivers','${esc(r.id)}')">${onDuty ? 'Stop Duty' : 'Start Duty'}</button>
+            ${acts('drivers', r)}
+            <button class="sm danger" onclick="deleteRecord('drivers','${esc(r.id)}')">Delete</button>
+          </td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="7" class="muted">No drivers yet.</td></tr>`;
+    }
+
+    function renderVehicles() {
+      const q = (document.getElementById('search-vehicles').value || '').toLowerCase();
+      const f = document.getElementById('filter-vehicles').value;
+      const rows = state.vehicles.filter(r => {
+        const st = getStatus(r.expiryDate);
+        if (f === 'expired' && st.key !== 'expired') return false;
+        if (f === 'critical' && st.key !== 'critical') return false;
+        if (f === 'warning' && st.key !== 'warning') return false;
+        if (f === 'valid' && st.key !== 'valid') return false;
+        if (f === 'soon' && st.key !== 'critical' && st.key !== 'warning') return false;
+        return [r.name, r.docNumber, r.ownerName].join(' ').toLowerCase().includes(q);
+      });
+      document.getElementById('tbody-vehicles').innerHTML = rows.map(r => {
+        const st = getStatus(r.expiryDate);
+        const onDuty = r.dutyStart && !r.dutyStop;
+        return `<tr>
+          <td><strong>${esc(r.name)}</strong></td>
+          <td>${esc(r.docNumber)}</td>
+          <td><span class="badge info">${esc(r.ownerName || 'Own Fleet')}</span></td>
+          <td>${esc(r.expiryDate)} <span class="badge ${statusBadgeClass(st.key)}">${st.label}</span></td>
+          <td><span class="badge ${onDuty ? 'valid' : 'info'}">${onDuty ? 'On Duty' : 'Off Duty'}</span></td>
+          <td>
+            <button class="sm secondary" onclick="toggleDuty('vehicles','${esc(r.id)}')">${onDuty ? 'Stop Duty' : 'Start Duty'}</button>
+            ${acts('vehicles', r)}
+            <button class="sm danger" onclick="deleteRecord('vehicles','${esc(r.id)}')">Delete</button>
+          </td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="6" class="muted">No vehicles yet.</td></tr>`;
+    }
+
+    function renderPermits() {
+      const q = (document.getElementById('search-permits').value || '').toLowerCase();
+      const rows = state.permits.filter(r =>
+        [r.name, r.docNumber].join(' ').toLowerCase().includes(q)
+      );
+      document.getElementById('tbody-permits').innerHTML = rows.map(r => {
+        const st = getStatus(r.expiryDate);
+        return `<tr>
+          <td><strong>${esc(r.name)}</strong></td>
+          <td>${esc(r.docNumber)}</td>
+          <td>${esc(r.issueDate)}</td>
+          <td>${esc(r.expiryDate)} <span class="badge ${statusBadgeClass(st.key)}">${st.label}</span></td>
+          <td>${acts('permits', r)}<button class="sm danger" onclick="deleteRecord('permits','${esc(r.id)}')">Delete</button></td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="5" class="muted">No permits yet.</td></tr>`;
+    }
+
+    function renderSuppliers() {
+      const q = (document.getElementById('search-suppliers').value || '').toLowerCase();
+      const f = document.getElementById('filter-suppliers').value;
+      const rows = state.suppliers.filter(r => {
+        if (f !== 'all' && r.type !== f) return false;
+        return [r.name, r.docNumber, r.trn, r.phone, r.location].join(' ').toLowerCase().includes(q);
+      });
+      document.getElementById('tbody-suppliers').innerHTML = rows.map(r => {
+        const st = getStatus(r.expiryDate);
+        const busCount = state.vehicles.filter(v => v.ownerId === r.id).length;
+        return `<tr>
+          <td><span class="badge info">${esc(r.type)}</span></td>
+          <td><strong>${esc(r.name)}</strong></td>
+          <td>${esc(r.docNumber)}${r.trn ? `<div class="muted">TRN: ${esc(r.trn)}</div>` : ''}</td>
+          <td><a href="tel:${esc(r.phone)}">${esc(r.phone)}</a></td>
+          <td>${esc(r.accountDetails)}</td>
+          <td>${esc(r.location)}</td>
+          <td>${esc(r.expiryDate)} <span class="badge ${statusBadgeClass(st.key)}">${st.label}</span>${r.vatExpiryDate ? `<div class="muted">VAT: ${esc(r.vatExpiryDate)}</div>` : ''}</td>
+          <td>${busCount} Bus${busCount === 1 ? '' : 'es'}</td>
+          <td>${acts('suppliers', r)}<button class="sm danger" onclick="deleteRecord('suppliers','${esc(r.id)}')">Delete</button></td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="9" class="muted">No suppliers yet.</td></tr>`;
+    }
+
+    function renderLogs() {
+      const logs = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+      document.getElementById('sync-log-list').innerHTML = logs.length
+        ? logs.map(l => `<div style="padding:4px 0;border-bottom:1px solid #f1f5f9;">${esc(l)}</div>`).join('')
+        : '<div class="muted">No sync activity yet.</div>';
+    }
+
+    async function queueCloudSync(action, tab, record, fileData = null) {
+      const key = tab + '/' + record.id;
+      let hasFile = getQueue().some(i => i.key === key && i.hasFile);
+      if (fileData) {
+        try {
+          await idb('readwrite', s => s.put(fileData, key));
+          hasFile = true;
+        } catch {
+          showToast('File could not be stored offline. Attach it again when online.');
+        }
+      }
+      const q = getQueue().filter(i => i.key !== key);
+      q.push({
+        key,
+        action,
+        tab,
+        record: { ...record },
+        hasFile,
+        queuedAt: Date.now() + Math.random()
+      });
+      saveQueue(q);
+      processSyncQueue();
+    }
+
+    async function api(payload) {
+      const cfg = getCfg();
+      if (!cfg.url) throw new Error('Cloud URL not configured');
+      const res = await fetch(cfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ ...payload, secret: cfg.secret || '' }),
+        signal: AbortSignal.timeout(60000)
+      });
+      let json;
+      try {
+        json = await res.json();
+      } catch {
+        throw new Error('Invalid response from server');
+      }
+      if (json.status !== 'ok') throw new Error(json.message || 'Sync error');
+      return json;
+    }
+
+    async function processSyncQueue() {
+      if (isSyncing || !navigator.onLine || !getCfg().url) return;
+      isSyncing = true;
+      try {
+        // Snapshot so mutations don't skip items
+        const items = getQueue().slice();
+        for (const item of items) {
+          // Skip if already removed (e.g. superseded)
+          if (!getQueue().some(i => i.queuedAt === item.queuedAt)) continue;
+          updateSyncBadge('Syncing…');
+          try {
+            let fileData = null;
+            if (item.hasFile) {
+              fileData = await idb('readonly', s => s.get(item.key));
+            }
+            const json = await api({
+              action: item.action,
+              tab: item.tab,
+              record: item.record,
+              fileData: fileData || undefined
+            });
+            const target = state[item.tab] && state[item.tab].find(r => r.id === item.record.id);
+            if (target) {
+              target.synced = true;
+              if (json.driveUrl) target.driveUrl = json.driveUrl;
+              saveState();
+            }
+            saveQueue(getQueue().filter(i => i.queuedAt !== item.queuedAt));
+            if (item.hasFile) {
+              try { await idb('readwrite', s => s.delete(item.key)); } catch (_) {}
+            }
+            localStorage.setItem('ava_last_sync', new Date().toLocaleString());
+            addLog(`Synced ${item.action} ${item.key}`);
+          } catch (err) {
+            addLog(`Retry later: ${item.key} — ${err.message}`);
+            // leave item in queue; stop further attempts this cycle to avoid hammering
+            break;
+          }
+        }
+      } finally {
+        isSyncing = false;
+        updateSyncBadge();
+        renderAll();
+      }
+    }
+
+    async function pullFromGoogleSheets(manual = false) {
+      if (!navigator.onLine || !getCfg().url) {
+        if (manual) showToast('Needs internet and a Web App URL');
+        return;
+      }
+      try {
+        const { data } = await api({ action: 'pull' });
+        const pending = new Set(getQueue().map(i => i.tab + '/' + i.record.id));
+        for (const tab of Object.keys(DEFAULT_STATE)) {
+          const local = state[tab] || [];
+          const remote = data[tab] || [];
+          const remoteIds = new Set(remote.map(r => r.id));
+          const next = remote
+            .filter(r => !pending.has(tab + '/' + r.id))
+            .map(r => ({ ...r, synced: true }));
+          for (const r of local) {
+            const isPending = pending.has(tab + '/' + r.id);
+            if (isPending) {
+              next.push(r);
+            } else if (!r.synced && !remoteIds.has(r.id)) {
+              next.push(r);
+              queueCloudSync('save', tab, r);
+            }
+          }
+          state[tab] = next;
+        }
+        saveState();
+        renderAll();
+        if (manual) showToast('Up to date with Google Sheets');
+      } catch (err) {
+        addLog('Pull failed: ' + err.message);
+        if (manual) showToast('Pull failed: ' + err.message);
+      }
+    }
+
+    async function autoSync() {
+      await processSyncQueue();
+      await pullFromGoogleSheets(false);
+    }
+
+    function updateSyncBadge(text) {
+      const badge = document.getElementById('sync-status-badge');
+      const net = document.getElementById('network-pill');
+      if (net) {
+        net.textContent = navigator.onLine ? 'Online' : 'Offline';
+        net.className = 'pill ' + (navigator.onLine ? 'online' : 'offline');
+      }
+      if (!badge) return;
+      const pending = getQueue().length;
+      if (text) badge.textContent = text;
+      else if (!getCfg().url) badge.textContent = 'Local Mode';
+      else if (pending > 0) badge.textContent = `Pending (${pending})`;
+      else badge.textContent = 'Synced ✓';
+    }
+
+    function openSettings() {
+      const cfg = getCfg();
+      document.getElementById('cfg-url').value = cfg.url || '';
+      document.getElementById('cfg-secret').value = cfg.secret || '';
+      document.getElementById('cfg-last-sync').textContent =
+        'Last synced: ' + (localStorage.getItem('ava_last_sync') || 'Never');
+      document.getElementById('settings-modal').classList.add('open');
+    }
+    function closeSettings() {
+      document.getElementById('settings-modal').classList.remove('open');
+    }
+    function saveSettings() {
+      const url = document.getElementById('cfg-url').value.trim();
+      const secret = document.getElementById('cfg-secret').value.trim();
+      if (url && !secret) {
+        showToast('Secret is required when a Web App URL is set');
+        return;
+      }
+      localStorage.setItem(CFG_KEY, JSON.stringify({ url, secret }));
+      closeSettings();
+      updateSyncBadge();
+      showToast('Cloud settings saved');
+      autoSync();
+    }
+
+    function exportTabCSV(tab) {
+      const rows = state[tab];
+      if (!rows.length) return showToast('No data to export');
+      const headers = Object.keys(rows[0]);
+      const csv = [headers.join(',')].concat(
+        rows.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))
+      ).join('\n');
+      downloadBlob(csv, `${tab}.csv`, 'text/csv');
+    }
+    function exportAllCSV() {
+      ['drivers', 'vehicles', 'permits', 'suppliers'].forEach(exportTabCSV);
+    }
+    function downloadBackupJSON() {
+      downloadBlob(JSON.stringify(state, null, 2), 'ava-fleet-backup.json', 'application/json');
+    }
+    function restoreBackupJSON(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          state = { ...DEFAULT_STATE, ...JSON.parse(r.result) };
+          saveState();
+          Object.keys(DEFAULT_STATE).forEach(t => {
+            (state[t] || []).forEach(x => {
+              x.synced = false;
+              queueCloudSync('save', t, x);
+            });
+          });
+          renderAll();
+          showToast('Backup restored');
+        } catch {
+          showToast('Invalid JSON backup');
+        }
+      };
+      r.readAsText(file);
+      input.value = '';
+    }
+    function downloadBlob(content, filename, type) {
+      const url = URL.createObjectURL(new Blob([content], { type }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+
+    // Service worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    window.addEventListener('online', () => { updateSyncBadge(); autoSync(); });
+    window.addEventListener('offline', () => updateSyncBadge());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) autoSync();
+    });
+    setInterval(autoSync, 60000);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateSyncBadge();
+      renderAll();
+      autoSync();
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      // Warm OCR worker after SW is ready (better offline later)
+      if (window.Tesseract && navigator.serviceWorker) {
+        navigator.serviceWorker.ready.then(() => {
+          setTimeout(() => getOcr().catch(() => {}), 1500);
+        });
+      }
+    });
+  </script>
+</body>
+</html>

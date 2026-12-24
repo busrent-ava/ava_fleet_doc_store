@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "FleetRecord": {
+      "title": "FleetRecord",
+      "description": "A driver, vehicle, permit, or supplier document record owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "tab": {
+          "type": "string",
+          "enum": ["drivers", "vehicles", "permits", "suppliers"],
+          "description": "Record category tab matching Google Sheets tab names."
+        },
+        "type": {
+          "type": "string",
+          "description": "Supplier type ('Person' or 'Company') when tab is suppliers; empty string otherwise."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name, title, or vehicle traffic plate number."
+        },
+        "docNumber": {
+          "type": "string",
+          "description": "Emirates ID, Trade License, Traffic Plate/TC number, or permit document number."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number."
+        },
+        "whatsapp": {
+          "type": "string",
+          "description": "WhatsApp number for renewal reminders."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Supplier record ID owning this vehicle, or empty for Own Fleet."
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Resolved supplier display name or 'Own Fleet'."
+        },
+        "trn": {
+          "type": "string",
+          "description": "15-digit UAE Tax Registration Number for company suppliers."
+        },
+        "accountDetails": {
+          "type": "string",
+          "description": "Bank name and IBAN details for suppliers."
+        },
+        "location": {
+          "type": "string",
+          "description": "Supplier city or address."
+        },
+        "issueDate": {
+          "type": "string",
+          "description": "Issue or registration date in YYYY-MM-DD format."
+        },
+        "expiryDate": {
+          "type": "string",
+          "description": "Document expiry date in YYYY-MM-DD format."
+        },
+        "vatExpiryDate": {
+          "type": "string",
+          "description": "VAT certificate expiry date in YYYY-MM-DD format."
+        },
+        "dutyStart": {
+          "type": "string",
+          "description": "Local duty start timestamp string."
+        },
+        "dutyStop": {
+          "type": "string",
+          "description": "Local duty stop timestamp string."
+        },
+        "driveUrl": {
+          "type": "string",
+          "description": "Optional Google Drive HTTPS share URL for the uploaded document."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp set on create using FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp updated using FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "tab", "name", "expiryDate", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/fleet_records/{recordId}": {
+      "schema": { "$ref": "#/entities/FleetRecord" },
+      "description": "Per-user isolated fleet records collection storing drivers, vehicles, permits, and suppliers."
+    }
+  }
+}

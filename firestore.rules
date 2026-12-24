@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidFleetRecord(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.tab is string &&
+             data.tab in ['drivers', 'vehicles', 'permits', 'suppliers'] &&
+             data.name is string &&
+             data.name.size() >= 1 && data.name.size() <= 160 &&
+             data.expiryDate is string &&
+             data.expiryDate.size() >= 1 && data.expiryDate.size() <= 32 &&
+             isValidOptionalString(data, 'type', 40) &&
+             isValidOptionalString(data, 'docNumber', 120) &&
+             isValidOptionalString(data, 'phone', 60) &&
+             isValidOptionalString(data, 'whatsapp', 60) &&
+             isValidOptionalString(data, 'ownerId', 128) &&
+             isValidOptionalString(data, 'ownerName', 160) &&
+             isValidOptionalString(data, 'trn', 40) &&
+             isValidOptionalString(data, 'accountDetails', 200) &&
+             isValidOptionalString(data, 'location', 160) &&
+             isValidOptionalString(data, 'issueDate', 32) &&
+             isValidOptionalString(data, 'vatExpiryDate', 32) &&
+             isValidOptionalString(data, 'dutyStart', 40) &&
+             isValidOptionalString(data, 'dutyStop', 40) &&
+             isValidOptionalString(data, 'driveUrl', 500) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/fleet_records/{recordId} {
+      allow get: if isOwner(userId) && isValidId(recordId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().keys().hasAll(['userId', 'tab', 'name', 'expiryDate', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'tab', 'type', 'name', 'docNumber', 'phone', 'whatsapp',
+                         'ownerId', 'ownerName', 'trn', 'accountDetails', 'location',
+                         'issueDate', 'expiryDate', 'vatExpiryDate', 'dutyStart', 'dutyStop',
+                         'driveUrl', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidFleetRecord(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       isValidFleetRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().tab == existing().tab &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'type', 'name', 'docNumber', 'phone', 'whatsapp',
+                         'ownerId', 'ownerName', 'trn', 'accountDetails', 'location',
+                         'issueDate', 'expiryDate', 'vatExpiryDate', 'dutyStart', 'dutyStop',
+                         'driveUrl', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(recordId);
+    }
+  }
+}
